@@ -12,6 +12,18 @@ import { reasoningMemory } from "./reasoningMemory";
  */
 export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
   {
+    id: "slothasf-deepthink-r1",
+    name: "Slothasf DeepThink R1",
+    version: "1.2.0-cot",
+    badge: "Max Power • Chain-of-Thought",
+    description:
+      "Maximum compute step-by-step cognitive derivation with visible logic chains, proofs, and self-correction.",
+    category: "reasoning",
+    thinkingLevel: "HIGH",
+    specialty: "Math theorems, algorithms, physics & puzzle deduction",
+    contextWindow: "1M tokens",
+  },
+  {
     id: "slothasf-v3.5-ultra",
     name: "Slothasf v3.5 Ultra",
     version: "3.5.2-neural",
@@ -24,26 +36,14 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     contextWindow: "1M tokens",
   },
   {
-    id: "slothasf-v3.0-turbo",
-    name: "Slothasf v3.0 Turbo",
-    version: "3.0.4-speed",
-    badge: "Ultra Fast",
+    id: "slothasf-coder-pro",
+    name: "Slothasf Coder Pro",
+    version: "2.8.1-polyglot",
+    badge: "High Power • Architecture",
     description:
-      "Sub-second token streaming optimized for immediate conversation and quick turnaround.",
-    category: "fast",
-    specialty: "Instant chat, rapid ideation & quick summaries",
-    contextWindow: "1M tokens",
-  },
-  {
-    id: "slothasf-deepthink-r1",
-    name: "Slothasf DeepThink R1",
-    version: "1.2.0-cot",
-    badge: "Chain-of-Thought",
-    description:
-      "Step-by-step cognitive derivation with visible logic chains, proofs, and self-correction.",
-    category: "reasoning",
-    thinkingLevel: "HIGH",
-    specialty: "Math theorems, algorithms, physics & puzzle deduction",
+      "Specialized in production-grade systems architecture, full-stack programming, and refactoring.",
+    category: "coding",
+    specialty: "TypeScript, Python, Rust, Go, SQL, Docker & System Design",
     contextWindow: "1M tokens",
   },
   {
@@ -59,17 +59,6 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     contextWindow: "1M tokens",
   },
   {
-    id: "slothasf-coder-pro",
-    name: "Slothasf Coder Pro",
-    version: "2.8.1-polyglot",
-    badge: "Architecture & Code",
-    description:
-      "Specialized in production-grade systems architecture, full-stack programming, and refactoring.",
-    category: "coding",
-    specialty: "TypeScript, Python, Rust, Go, SQL, Docker & System Design",
-    contextWindow: "1M tokens",
-  },
-  {
     id: "slothasf-autonomous-core",
     name: "Slothasf Autonomous Core",
     version: "1.0.0-standalone",
@@ -79,6 +68,17 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     category: "autonomous",
     specialty: "Zero-dependency offline NLP, algorithms & knowledge graph",
     contextWindow: "Local memory",
+  },
+  {
+    id: "slothasf-v3.0-turbo",
+    name: "Slothasf v3.0 Turbo",
+    version: "3.0.4-speed",
+    badge: "Ultra Fast",
+    description:
+      "Sub-second token streaming optimized for immediate conversation and quick turnaround.",
+    category: "fast",
+    specialty: "Instant chat, rapid ideation & quick summaries",
+    contextWindow: "1M tokens",
   },
 ];
 

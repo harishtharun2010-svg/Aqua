@@ -279,6 +279,9 @@ export function ChatMessage({
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
+                    pre({ children }) {
+                      return <>{children}</>;
+                    },
                     code({ className, children, ...props }) {
                       const match = /language-(\w+)/.exec(className || "");
                       const isInline = !match && !String(children).includes("\n");

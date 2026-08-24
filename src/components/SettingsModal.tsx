@@ -518,8 +518,9 @@ export function SettingsModal({
           {activeTab === "model" && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-200">
-                  Default AI Model
+                <label className="block text-xs font-semibold text-slate-200 flex items-center justify-between">
+                  <span>Default AI Model</span>
+                  <span className="text-[10px] text-slate-400 font-mono">Highest → Lowest Power</span>
                 </label>
                 <select
                   value={settings.defaultModel}
@@ -528,23 +529,23 @@ export function SettingsModal({
                   }
                   className="w-full p-2.5 rounded-xl bg-[#0c1830] border border-sky-950/80 text-slate-200 text-xs focus:outline-none focus:border-sky-500/50"
                 >
-                  <option value="slothasf-v3.5-ultra">
-                    Slothasf v3.5 Ultra (Flagship Deep Neural Core)
-                  </option>
-                  <option value="slothasf-v3.0-turbo">
-                    Slothasf v3.0 Turbo (Ultra-Low Latency Streaming)
-                  </option>
                   <option value="slothasf-deepthink-r1">
-                    Slothasf DeepThink R1 (Chain-of-Thought Proofs)
+                    ⚡ Tier 1: Slothasf DeepThink R1 (Max Power • Chain-of-Thought Proofs)
                   </option>
-                  <option value="slothasf-general-thinking">
-                    Slothasf General Thinking (Balanced Reasoning Core)
+                  <option value="slothasf-v3.5-ultra">
+                    ⚡ Tier 2: Slothasf v3.5 Ultra (Flagship Deep Neural Core)
                   </option>
                   <option value="slothasf-coder-pro">
-                    Slothasf Coder Pro (Polyglot Systems Architecture)
+                    ⚡ Tier 3: Slothasf Coder Pro (High Power • Systems Architecture)
+                  </option>
+                  <option value="slothasf-general-thinking">
+                    ⚡ Tier 4: Slothasf General Thinking (Balanced Analytical Core)
                   </option>
                   <option value="slothasf-autonomous-core">
-                    Slothasf Autonomous Core (Pure Server Engine)
+                    ⚡ Tier 5: Slothasf Autonomous Core (Deterministic Offline Pipeline)
+                  </option>
+                  <option value="slothasf-v3.0-turbo">
+                    ⚡ Tier 6: Slothasf v3.0 Turbo (Ultra-Low Latency Streaming)
                   </option>
                 </select>
               </div>

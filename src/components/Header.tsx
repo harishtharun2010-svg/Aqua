@@ -27,40 +27,52 @@ interface HeaderProps {
 
 const AVAILABLE_MODELS = [
   {
+    id: "slothasf-deepthink-r1",
+    name: "Slothasf DeepThink R1",
+    tag: "Max Power",
+    powerTier: "Tier 1 • Deep Reasoning",
+    powerLevel: 6, // 6/6 bars
+    desc: "Maximum compute chain-of-thought derivations, formal proofs & visible logic chains",
+  },
+  {
     id: "slothasf-v3.5-ultra",
     name: "Slothasf v3.5 Ultra",
     tag: "Flagship Core",
-    desc: "Multimodal neural reasoning, deep world knowledge, and complex synthesis",
+    powerTier: "Tier 2 • Multimodal Neural",
+    powerLevel: 5, // 5/6 bars
+    desc: "Deep multimodal neural reasoning, world knowledge synthesis & complex deduction",
+  },
+  {
+    id: "slothasf-coder-pro",
+    name: "Slothasf Coder Pro",
+    tag: "Systems Code",
+    powerTier: "Tier 3 • Architecture",
+    powerLevel: 4, // 4/6 bars
+    desc: "Production-grade polyglot code synthesis, systems architecture & refactoring",
+  },
+  {
+    id: "slothasf-general-thinking",
+    name: "Slothasf General Thinking",
+    tag: "Balanced Think",
+    powerTier: "Tier 4 • Analytical",
+    powerLevel: 3, // 3/6 bars
+    desc: "Balanced analytical thinking for everyday problem-solving & multi-step deduction",
+  },
+  {
+    id: "slothasf-autonomous-core",
+    name: "Slothasf Autonomous Core",
+    tag: "Deterministic",
+    powerTier: "Tier 5 • Offline Heuristic",
+    powerLevel: 2, // 2/6 bars
+    desc: "Deterministic internal heuristic reasoning pipeline on the backend",
   },
   {
     id: "slothasf-v3.0-turbo",
     name: "Slothasf v3.0 Turbo",
     tag: "Ultra Fast",
-    desc: "Sub-second token streaming optimized for immediate responses",
-  },
-  {
-    id: "slothasf-deepthink-r1",
-    name: "Slothasf DeepThink R1",
-    tag: "Chain-of-Thought",
-    desc: "Step-by-step cognitive derivation with visible logic chains & proofs",
-  },
-  {
-    id: "slothasf-general-thinking",
-    name: "Slothasf General Thinking",
-    tag: "General Thinking Core",
-    desc: "Balanced analytical thinking for everyday problem-solving & multi-step deduction",
-  },
-  {
-    id: "slothasf-coder-pro",
-    name: "Slothasf Coder Pro",
-    tag: "Architecture & Code",
-    desc: "Production-grade polyglot code synthesis, refactoring & design",
-  },
-  {
-    id: "slothasf-autonomous-core",
-    name: "Slothasf Autonomous Core",
-    tag: "Autonomous Server Engine",
-    desc: "Deterministic internal heuristic reasoning pipeline on the backend",
+    powerTier: "Tier 6 • High Speed",
+    powerLevel: 1, // 1/6 bars
+    desc: "Sub-second token streaming optimized for immediate responses & quick turnaround",
   },
 ];
 
@@ -133,9 +145,14 @@ export function Header({
                 className="fixed inset-0 z-40"
                 onClick={() => setModelDropdownOpen(false)}
               />
-              <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-[#091325] border border-sky-500/30 p-2 shadow-2xl z-50 space-y-1 backdrop-blur-xl">
-                <div className="px-3 py-1.5 text-[11px] font-semibold text-sky-300/70 uppercase tracking-wider">
-                  Slothasf AI Engine Matrix
+              <div className="absolute left-0 top-full mt-1.5 w-80 rounded-2xl bg-[#091325] border border-sky-500/30 p-2 shadow-2xl z-50 space-y-1 backdrop-blur-xl">
+                <div className="px-3 py-1.5 flex items-center justify-between border-b border-sky-950/80 mb-1">
+                  <span className="text-[11px] font-semibold text-sky-300/80 uppercase tracking-wider">
+                    AI Selector Tray
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Highest → Lowest Power
+                  </span>
                 </div>
                 {AVAILABLE_MODELS.map((m) => {
                   const isSelected = selectedModel === m.id;
@@ -146,33 +163,54 @@ export function Header({
                         onSelectModel(m.id);
                         setModelDropdownOpen(false);
                       }}
-                      className={`w-full text-left p-2.5 rounded-xl transition-colors flex items-start gap-2.5 ${
+                      className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-2.5 ${
                         isSelected
                           ? "bg-sky-500/20 border border-sky-400/50 text-white shadow-sm shadow-sky-500/10"
-                          : "hover:bg-[#11203b] text-slate-300"
+                          : "hover:bg-[#11203b] text-slate-300 border border-transparent"
                       }`}
                     >
-                      <SlothasfSleepingIcon
-                        className={`w-5 h-3.5 mt-1 flex-shrink-0 ${
-                          isSelected ? "text-sky-300" : "text-slate-500"
-                        }`}
-                      />
+                      <div className="flex flex-col items-center mt-0.5 flex-shrink-0">
+                        <SlothasfSleepingIcon
+                          className={`w-5 h-3.5 ${
+                            isSelected ? "text-sky-300" : "text-slate-500"
+                          }`}
+                        />
+                        {/* Power meter mini indicator */}
+                        <div className="flex gap-0.5 mt-1.5" title={`Power Level: ${m.powerLevel}/6`}>
+                          {[1, 2, 3, 4, 5, 6].map((bar) => (
+                            <div
+                              key={bar}
+                              className={`w-1 h-2 rounded-xs ${
+                                bar <= m.powerLevel
+                                  ? m.powerLevel >= 5
+                                    ? "bg-cyan-400"
+                                    : m.powerLevel >= 3
+                                    ? "bg-sky-400"
+                                    : "bg-slate-400"
+                                  : "bg-slate-800"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-slate-100">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-semibold text-xs text-slate-100 truncate">
                             {m.name}
                           </span>
                           <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                            className={`text-[9.5px] px-1.5 py-0.5 rounded font-medium whitespace-nowrap ${
                               isSelected
-                                ? "bg-sky-500/30 text-sky-200"
+                                ? "bg-sky-500/30 text-sky-200 border border-sky-400/30"
+                                : m.powerLevel >= 5
+                                ? "bg-cyan-950/60 text-cyan-300 border border-cyan-800/40"
                                 : "bg-slate-800/80 text-slate-400"
                             }`}
                           >
                             {m.tag}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
+                        <p className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
                           {m.desc}
                         </p>
                       </div>

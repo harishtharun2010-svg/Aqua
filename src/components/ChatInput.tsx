@@ -42,6 +42,7 @@ export function ChatInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+  const textBeforeSpeechRef = useRef<string>("");
 
   // Auto-resize textarea
   useEffect(() => {
@@ -68,19 +69,40 @@ export function ChatInput({
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = "en-US";
+      recognition.lang = navigator.language || "en-US";
 
-      recognition.onresult = (event: any) => {
-        let transcript = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        if (transcript) {
-          setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
+      recognition.onstart = () => {
+        setIsRecording(true);
       };
 
-      recognition.onerror = () => {
+      recognition.onresult = (event: any) => {
+        let finalTranscript = "";
+        let interimTranscript = "";
+
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) {
+            finalTranscript += result[0].transcript;
+          } else {
+            interimTranscript += result[0].transcript;
+          }
+        }
+
+        const spoken = (finalTranscript + (interimTranscript ? " " + interimTranscript : "")).trim();
+        const base = textBeforeSpeechRef.current.trim();
+        const combined = base ? (spoken ? `${base} ${spoken}` : base) : spoken;
+        setInput(combined);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn("Speech recognition event error:", event.error);
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setSpeechWarning("Microphone access was denied. Please allow microphone permission in your browser.");
+        } else if (event.error === "no-speech") {
+          // No speech detected, keep waiting or stop gracefully
+        } else {
+          setSpeechWarning(`Voice error: ${event.error || "Unable to transcribe"}`);
+        }
         setIsRecording(false);
       };
 
@@ -92,29 +114,54 @@ export function ChatInput({
     }
 
     return () => {
-      recognitionRef.current?.stop();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore error on unmount
+        }
+      }
     };
   }, []);
 
   const toggleRecording = () => {
-    if (!recognitionRef.current) {
-      setSpeechWarning("Speech recognition is not supported in this browser environment.");
-      setTimeout(() => setSpeechWarning(null), 4000);
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition && !recognitionRef.current) {
+      setSpeechWarning("Voice-to-Text is not supported by your browser. Please try Chrome, Edge, or Safari.");
+      setTimeout(() => setSpeechWarning(null), 5000);
       return;
     }
 
     if (isRecording) {
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current?.stop();
+      } catch (err) {
+        console.error("Error stopping speech recognition:", err);
+      }
       setIsRecording(false);
     } else {
       try {
         setSpeechWarning(null);
-        recognitionRef.current.start();
+        textBeforeSpeechRef.current = input;
+        recognitionRef.current?.start();
         setIsRecording(true);
-      } catch (err) {
-        console.error("Speech recognition error:", err);
-        setSpeechWarning("Could not start microphone. Please check permissions.");
-        setTimeout(() => setSpeechWarning(null), 4000);
+      } catch (err: any) {
+        console.error("Speech recognition start error:", err);
+        // If already started or another instance exists
+        try {
+          recognitionRef.current?.stop();
+          setTimeout(() => {
+            textBeforeSpeechRef.current = input;
+            recognitionRef.current?.start();
+            setIsRecording(true);
+          }, 150);
+        } catch {
+          setSpeechWarning("Could not start microphone. Please check permissions.");
+          setTimeout(() => setSpeechWarning(null), 4000);
+          setIsRecording(false);
+        }
       }
     }
   };
@@ -349,22 +396,42 @@ export function ChatInput({
               <span>{isImageGenMode ? "Vision Mode" : "Vision Studio"}</span>
             </button>
 
-            {/* Voice Dictation */}
+            {/* Voice Dictation (Voice-to-Text) */}
             <button
               id="voice-dictation-button"
               type="button"
               onClick={toggleRecording}
-              title={isRecording ? "Stop voice dictation" : "Voice input"}
-              className={`p-2 rounded-xl transition-colors ${
+              title={isRecording ? "Stop dictation" : "Voice-to-Text (Dictate prompt)"}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all ${
                 isRecording
-                  ? "bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse"
+                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/50 shadow-sm shadow-rose-950/60"
                   : "text-slate-400 hover:text-slate-200 hover:bg-[#0f1f3d]"
               }`}
             >
               {isRecording ? (
-                <MicOff className="w-4 h-4" />
+                <>
+                  <MicOff className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+                  <span className="font-medium text-rose-200">Listening...</span>
+                  <span className="flex gap-0.5 items-end h-2.5 ml-0.5">
+                    <span
+                      className="w-0.5 h-1.5 bg-rose-400 animate-bounce"
+                      style={{ animationDuration: "0.6s", animationDelay: "0ms" }}
+                    />
+                    <span
+                      className="w-0.5 h-2.5 bg-rose-400 animate-bounce"
+                      style={{ animationDuration: "0.6s", animationDelay: "150ms" }}
+                    />
+                    <span
+                      className="w-0.5 h-2 bg-rose-400 animate-bounce"
+                      style={{ animationDuration: "0.6s", animationDelay: "300ms" }}
+                    />
+                  </span>
+                </>
               ) : (
-                <Mic className="w-4 h-4" />
+                <>
+                  <Mic className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Voice</span>
+                </>
               )}
             </button>
           </div>
