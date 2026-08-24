@@ -1,0 +1,10 @@
+{
+  "name": "Slothasf AI Assistant",
+  "description": "Slothasf AI Assistant — A proprietary, high-performance neural reasoning assistant engine with live streaming, cognitive chain-of-thought derivations, real-time Google web search grounding, image studio, and polyglot code synthesis.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
