@@ -125,6 +125,66 @@ export function exportChatAsJson(session: ChatSession): void {
   URL.revokeObjectURL(url);
 }
 
+export function exportAllSessionsAsJson(sessions: ChatSession[]): void {
+  const payload = {
+    version: "slothasf-v1",
+    exportedAt: new Date().toISOString(),
+    sessionCount: sessions.length,
+    sessions,
+  };
+  const data = JSON.stringify(payload, null, 2);
+  const blob = new Blob([data], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `slothasf_conversations_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function importSessionsFromJson(jsonString: string): {
+  success: boolean;
+  importedSessions: ChatSession[];
+  error?: string;
+} {
+  try {
+    const parsed = JSON.parse(jsonString);
+    let candidateSessions: any[] = [];
+
+    if (Array.isArray(parsed)) {
+      candidateSessions = parsed;
+    } else if (parsed && Array.isArray(parsed.sessions)) {
+      candidateSessions = parsed.sessions;
+    } else if (parsed && parsed.id && parsed.messages) {
+      candidateSessions = [parsed];
+    } else {
+      return { success: false, importedSessions: [], error: "Unrecognized chat backup JSON structure." };
+    }
+
+    const validSessions: ChatSession[] = candidateSessions
+      .filter((s) => s && typeof s.id === "string" && Array.isArray(s.messages))
+      .map((s) => ({
+        id: s.id,
+        title: s.title || "Restored Conversation",
+        createdAt: s.createdAt || Date.now(),
+        updatedAt: s.updatedAt || Date.now(),
+        messages: s.messages || [],
+        model: s.model || "slothasf-v3.5-ultra",
+        isPinned: !!s.isPinned,
+        systemInstruction: s.systemInstruction,
+        personaId: s.personaId,
+      }));
+
+    if (validSessions.length === 0) {
+      return { success: false, importedSessions: [], error: "No valid conversations found in file." };
+    }
+
+    return { success: true, importedSessions: validSessions };
+  } catch (err: any) {
+    return { success: false, importedSessions: [], error: err.message || "Invalid JSON file syntax." };
+  }
+}
+
 export function groupSessionsByDate(sessions: ChatSession[]): { [key: string]: ChatSession[] } {
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

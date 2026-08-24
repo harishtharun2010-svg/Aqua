@@ -12,12 +12,17 @@ import {
 import {
   ChatSession,
   Message,
+  MessageVersion,
   Attachment,
   AppSettings,
   ReasoningFeedback,
 } from "./types";
 import { PRESET_PERSONAS } from "./data/personas";
-import { submitReasoningFeedback, loadCachedReasoningProfile } from "./utils/reasoning";
+import {
+  submitReasoningFeedback,
+  loadCachedReasoningProfile,
+  getClientSessionId,
+} from "./utils/reasoning";
 import { Sidebar } from "./components/Sidebar";
 import { Header } from "./components/Header";
 import { ChatMessage } from "./components/ChatMessage";
@@ -347,7 +352,10 @@ export default function App() {
       try {
         const res = await fetch("/api/image/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-session-id": getClientSessionId(),
+          },
           body: JSON.stringify({ prompt: cleanPrompt, aspectRatio: "1:1" }),
         });
 
@@ -428,7 +436,10 @@ export default function App() {
     try {
       const response = await fetch("/api/chat/stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-session-id": getClientSessionId(),
+        },
         signal: abortController.signal,
         body: JSON.stringify({
           messages: updatedMessages.map((m) => ({
@@ -575,22 +586,128 @@ export default function App() {
     handleSendMessage(previousUserMsg.content, previousUserMsg.attachments || []);
   };
 
-  // Edit User Message & Resubmit
+  // Edit User Message with full Branching & History Preservation
   const handleEditUserMessage = (messageId: string, newContent: string) => {
     if (!activeSession) return;
 
     const msgIndex = activeSession.messages.findIndex((m) => m.id === messageId);
     if (msgIndex === -1) return;
 
-    // Slice history up to edited message and resend
-    const existingAttachments = activeSession.messages[msgIndex].attachments || [];
-    const sliced = activeSession.messages.slice(0, msgIndex);
+    const targetMsg = activeSession.messages[msgIndex];
+    const subsequentMsg = activeSession.messages[msgIndex + 1];
+    const subsequentAssistant =
+      subsequentMsg && subsequentMsg.role === "assistant" ? subsequentMsg : undefined;
+
+    // Existing versions or archive original version
+    const existingVersions: MessageVersion[] =
+      targetMsg.versions && targetMsg.versions.length > 0
+        ? [...targetMsg.versions]
+        : [
+            {
+              content: targetMsg.content,
+              attachments: targetMsg.attachments,
+              timestamp: targetMsg.timestamp,
+              assistantResponse: subsequentAssistant,
+            },
+          ];
+
+    // Create the new branched version
+    const newVersion: MessageVersion = {
+      content: newContent,
+      attachments: targetMsg.attachments,
+      timestamp: Date.now(),
+    };
+
+    const updatedVersions = [...existingVersions, newVersion];
+    const newVersionIndex = updatedVersions.length - 1;
+
+    // Build the updated target user message with branches
+    const updatedUserMsg: Message = {
+      ...targetMsg,
+      content: newContent,
+      versions: updatedVersions,
+      currentVersionIndex: newVersionIndex,
+    };
+
+    // Trim history up to target message and append updated user message
+    const sliced = [...activeSession.messages.slice(0, msgIndex), updatedUserMsg];
 
     setSessions((prev) =>
       prev.map((s) => (s.id === activeSession.id ? { ...s, messages: sliced } : s))
     );
 
-    handleSendMessage(newContent, existingAttachments);
+    // Resend & stream response for the new branch
+    handleSendMessage(newContent, targetMsg.attachments || []);
+  };
+
+  // Switch between branched versions of a message
+  const handleSwitchVersion = (messageId: string, targetVersionIndex: number) => {
+    if (!activeSession) return;
+
+    const msgIndex = activeSession.messages.findIndex((m) => m.id === messageId);
+    if (msgIndex === -1) return;
+
+    const targetMsg = activeSession.messages[msgIndex];
+    if (
+      !targetMsg.versions ||
+      targetVersionIndex < 0 ||
+      targetVersionIndex >= targetMsg.versions.length
+    ) {
+      return;
+    }
+
+    const selectedVersion = targetMsg.versions[targetVersionIndex];
+    const currentSubsequent = activeSession.messages[msgIndex + 1];
+
+    // Save the current version's assistant response before switching
+    const currentIdx =
+      targetMsg.currentVersionIndex ?? targetMsg.versions.length - 1;
+    const updatedVersions = targetMsg.versions.map((v, idx) => {
+      if (
+        idx === currentIdx &&
+        currentSubsequent &&
+        currentSubsequent.role === "assistant"
+      ) {
+        return { ...v, assistantResponse: currentSubsequent };
+      }
+      return v;
+    });
+
+    const updatedUserMsg: Message = {
+      ...targetMsg,
+      content: selectedVersion.content,
+      attachments: selectedVersion.attachments,
+      versions: updatedVersions,
+      currentVersionIndex: targetVersionIndex,
+    };
+
+    // Construct new message sequence
+    const newMessages = [
+      ...activeSession.messages.slice(0, msgIndex),
+      updatedUserMsg,
+    ];
+    if (selectedVersion.assistantResponse) {
+      newMessages.push(selectedVersion.assistantResponse);
+    }
+
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === activeSession.id ? { ...s, messages: newMessages } : s
+      )
+    );
+  };
+
+  // Import restored sessions from JSON backup
+  const handleImportSessions = (importedSessions: ChatSession[]) => {
+    setSessions((prev) => {
+      const existingIds = new Set(prev.map((s) => s.id));
+      const newSessions = importedSessions.filter((s) => !existingIds.has(s.id));
+      const updated = [...newSessions, ...prev];
+      return updated;
+    });
+    if (importedSessions.length > 0) {
+      setActiveSessionId(importedSessions[0].id);
+    }
   };
 
   // Handle reasoning feedback submission from user
@@ -721,6 +838,7 @@ export default function App() {
                     isLatest={isLatest}
                     onRegenerate={handleRegenerate}
                     onEditUserMessage={handleEditUserMessage}
+                    onSwitchVersion={handleSwitchVersion}
                     onFeedbackSubmit={handleFeedbackSubmit}
                     userPromptContext={priorUserMsg?.content}
                   />
@@ -773,6 +891,7 @@ export default function App() {
         }
         sessions={sessions}
         onClearAllData={handleClearAllData}
+        onImportSessions={handleImportSessions}
         currentSystemInstruction={currentSystemInstruction}
         onUpdateSystemInstruction={handleUpdateSystemInstruction}
         activePersonaId={activePersonaId}

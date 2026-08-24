@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import {
   SLOTHASF_MODELS,
   slothasfKernel,
@@ -7,6 +8,54 @@ import { reasoningMemory } from "../engine/reasoningMemory";
 import { ChatStreamRequest, ReasoningFeedbackInput } from "../types";
 
 export const apiRouter = Router();
+
+// Helper to extract session ID for user-isolated memory and rate-limiting
+function getSessionId(req: any): string {
+  const header = req.headers["x-session-id"] || req.headers["x-client-id"];
+  if (typeof header === "string" && header.trim()) {
+    return header.trim();
+  }
+  // Fallback to IP address if no header is present
+  return req.ip || req.socket?.remoteAddress || "anon-client";
+}
+
+// Rate limiter for streaming chat requests (60 req / 15 min per session/IP)
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: true },
+  keyGenerator: (req) => getSessionId(req),
+  message: {
+    error: "Chat request limit reached (60 requests per 15m). Please wait a moment before sending more messages.",
+  },
+});
+
+// Rate limiter for image generation requests (20 req / 15 min per session/IP)
+const imageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: true },
+  keyGenerator: (req) => getSessionId(req),
+  message: {
+    error: "Image generation quota reached (20 images per 15m). Please wait a moment before synthesizing more visuals.",
+  },
+});
+
+// General API rate limiter (200 req / 15 min per session/IP)
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: true },
+  keyGenerator: (req) => getSessionId(req),
+});
+
+apiRouter.use(generalLimiter);
 
 // Engine Health Check
 apiRouter.get("/health", (_req, res) => {
@@ -27,8 +76,8 @@ apiRouter.get("/models", (_req, res) => {
   });
 });
 
-// Streaming Chat Endpoint (Server-Sent Events)
-apiRouter.post("/chat/stream", async (req, res) => {
+// Streaming Chat Endpoint (Server-Sent Events) with Rate Limiting
+apiRouter.post("/chat/stream", chatLimiter, async (req, res) => {
   const requestBody = req.body as ChatStreamRequest;
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -65,8 +114,8 @@ apiRouter.post("/chat/title", async (req, res) => {
   }
 });
 
-// Slothasf Vision Studio Image Generation
-apiRouter.post("/image/generate", async (req, res) => {
+// Slothasf Vision Studio Image Generation with Rate Limiting
+apiRouter.post("/image/generate", imageLimiter, async (req, res) => {
   const { prompt, aspectRatio = "1:1" } = req.body;
   if (!prompt || typeof prompt !== "string") {
     return res.status(400).json({ error: "Image prompt is required." });
@@ -84,24 +133,26 @@ apiRouter.post("/image/generate", async (req, res) => {
 });
 
 // ==========================================
-// ADAPTIVE REASONING & USER FEEDBACK ENGINE
+// ADAPTIVE REASONING & USER FEEDBACK ENGINE (SESSION-SCOPED)
 // ==========================================
 
-// Get user reasoning intelligence profile
-apiRouter.get("/reasoning/profile", (_req, res) => {
-  const profile = reasoningMemory.getProfile();
+// Get user reasoning intelligence profile (isolated per session)
+apiRouter.get("/reasoning/profile", (req, res) => {
+  const sessionId = getSessionId(req);
+  const profile = reasoningMemory.getProfile(sessionId);
   res.json({ profile });
 });
 
-// Submit user feedback to train / calibrate future reasoning
+// Submit user feedback to train / calibrate future reasoning (isolated per session)
 apiRouter.post("/reasoning/feedback", (req, res) => {
   try {
+    const sessionId = getSessionId(req);
     const feedbackData = req.body as ReasoningFeedbackInput;
     if (!feedbackData || !feedbackData.messageId || !feedbackData.rating) {
       return res.status(400).json({ error: "Missing required feedback fields." });
     }
 
-    const updatedProfile = reasoningMemory.recordFeedback(feedbackData);
+    const updatedProfile = reasoningMemory.recordFeedback(feedbackData, sessionId);
     res.json({
       success: true,
       message: "Feedback captured and integrated into Slothasf reasoning kernel.",
@@ -113,48 +164,52 @@ apiRouter.post("/reasoning/feedback", (req, res) => {
   }
 });
 
-// Update adaptive reasoning preferences
+// Update adaptive reasoning preferences (isolated per session)
 apiRouter.post("/reasoning/profile", (req, res) => {
   try {
+    const sessionId = getSessionId(req);
     const updates = req.body;
-    const profile = reasoningMemory.updateProfile(updates);
+    const profile = reasoningMemory.updateProfile(updates, sessionId);
     res.json({ success: true, profile });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Failed to update profile." });
   }
 });
 
-// Add custom learned rule
+// Add custom learned rule (isolated per session)
 apiRouter.post("/reasoning/rules", (req, res) => {
   try {
+    const sessionId = getSessionId(req);
     const { rule } = req.body;
     if (!rule || typeof rule !== "string") {
       return res.status(400).json({ error: "Rule string is required." });
     }
-    const profile = reasoningMemory.addRule(rule);
+    const profile = reasoningMemory.addRule(rule, sessionId);
     res.json({ success: true, profile });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Delete learned rule
+// Delete learned rule (isolated per session)
 apiRouter.delete("/reasoning/rules/:index", (req, res) => {
   try {
+    const sessionId = getSessionId(req);
     const index = parseInt(req.params.index, 10);
     if (isNaN(index)) {
       return res.status(400).json({ error: "Invalid rule index." });
     }
-    const profile = reasoningMemory.removeRule(index);
+    const profile = reasoningMemory.removeRule(index, sessionId);
     res.json({ success: true, profile });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Reset reasoning memory
-apiRouter.post("/reasoning/reset", (_req, res) => {
-  const profile = reasoningMemory.resetProfile();
+// Reset reasoning memory (isolated per session)
+apiRouter.post("/reasoning/reset", (req, res) => {
+  const sessionId = getSessionId(req);
+  const profile = reasoningMemory.resetProfile(sessionId);
   res.json({ success: true, profile });
 });
 

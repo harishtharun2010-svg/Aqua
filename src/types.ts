@@ -27,6 +27,13 @@ export interface ReasoningFeedback {
   timestamp: number;
 }
 
+export interface MessageVersion {
+  content: string;
+  attachments?: Attachment[];
+  timestamp: number;
+  assistantResponse?: Message;
+}
+
 export interface Message {
   id: string;
   role: Role;
@@ -37,6 +44,8 @@ export interface Message {
   isStreaming?: boolean;
   isError?: boolean;
   feedback?: ReasoningFeedback;
+  versions?: MessageVersion[];
+  currentVersionIndex?: number;
   generatedImage?: {
     url: string;
     prompt: string;

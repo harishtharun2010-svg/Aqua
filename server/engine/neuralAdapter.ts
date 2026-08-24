@@ -81,6 +81,7 @@ class SlothasfNeuralAdapter {
     targetEngine: string;
     useWebGrounding?: boolean;
     thinkingLevel?: "LOW" | "HIGH";
+    temperature?: number;
   }): AsyncGenerator<{
     type: "thought" | "chunk" | "grounding";
     text?: string;
@@ -98,15 +99,38 @@ class SlothasfNeuralAdapter {
         if (msg.attachments && Array.isArray(msg.attachments)) {
           for (const att of msg.attachments) {
             if (att.data) {
+              const mime = (att.mimeType || "").toLowerCase();
+              const isImageOrPdf =
+                mime.startsWith("image/") ||
+                mime === "application/pdf" ||
+                mime.startsWith("audio/") ||
+                mime.startsWith("video/");
+
               const base64Data = att.data.includes(",")
                 ? att.data.split(",")[1]
                 : att.data;
-              parts.push({
-                inlineData: {
-                  mimeType: att.mimeType || "image/png",
-                  data: base64Data,
-                },
-              });
+
+              if (isImageOrPdf) {
+                // Pass binary / visual assets via inlineData
+                parts.push({
+                  inlineData: {
+                    mimeType: att.mimeType || "image/png",
+                    data: base64Data,
+                  },
+                });
+              } else {
+                // Decode text, code, CSV, JSON, markdown files into clean text parts
+                try {
+                  const decoded = Buffer.from(base64Data, "base64").toString("utf-8");
+                  parts.push({
+                    text: `\n\n[ATTACHED FILE CONTENT: "${att.name || "attachment"}" (${att.mimeType || "text/plain"})]:\n\`\`\`\n${decoded}\n\`\`\`\n`,
+                  });
+                } catch {
+                  parts.push({
+                    text: `\n\n[ATTACHED FILE REFERENCE: "${att.name || "attachment"}"]\n`,
+                  });
+                }
+              }
             }
           }
         }
@@ -124,6 +148,10 @@ class SlothasfNeuralAdapter {
     const config: any = {
       systemInstruction: params.systemPrompt,
     };
+
+    if (typeof params.temperature === "number") {
+      config.temperature = params.temperature;
+    }
 
     if (params.useWebGrounding) {
       config.tools = [{ googleSearch: {} }];

@@ -14,6 +14,8 @@ export interface SlothasfModelDefinition {
   description: string;
   category: SlothasfModelCategory;
   thinkingLevel?: "LOW" | "HIGH";
+  temperature?: number;
+  systemDirective?: string;
   specialty: string;
   contextWindow: string;
 }

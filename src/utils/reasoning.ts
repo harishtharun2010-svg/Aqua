@@ -1,6 +1,20 @@
 import { ReasoningFeedback, ReasoningProfile } from "../types";
 
 const LOCAL_REASONING_PROFILE_KEY = "slothasf_reasoning_profile_v1";
+const CLIENT_SESSION_ID_KEY = "slothasf_client_session_id_v1";
+
+export function getClientSessionId(): string {
+  try {
+    let id = localStorage.getItem(CLIENT_SESSION_ID_KEY);
+    if (!id) {
+      id = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(CLIENT_SESSION_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "default-session";
+  }
+}
 
 export const POSITIVE_FEEDBACK_TAGS = [
   "Accurate step-by-step logic",
@@ -63,7 +77,9 @@ export function saveCachedReasoningProfile(profile: ReasoningProfile): void {
 
 export async function fetchServerReasoningProfile(): Promise<ReasoningProfile> {
   try {
-    const res = await fetch("/api/reasoning/profile");
+    const res = await fetch("/api/reasoning/profile", {
+      headers: { "x-session-id": getClientSessionId() },
+    });
     if (!res.ok) throw new Error("Failed to fetch profile from server");
     const data = await res.json();
     if (data.profile) {
@@ -82,7 +98,10 @@ export async function submitReasoningFeedback(
   try {
     const res = await fetch("/api/reasoning/feedback", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-session-id": getClientSessionId(),
+      },
       body: JSON.stringify(feedback),
     });
     if (res.ok) {
@@ -137,7 +156,10 @@ export async function updateReasoningSettings(
   try {
     const res = await fetch("/api/reasoning/profile", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-session-id": getClientSessionId(),
+      },
       body: JSON.stringify(updates),
     });
     if (res.ok) {
@@ -161,7 +183,10 @@ export async function addReasoningRule(rule: string): Promise<ReasoningProfile> 
   try {
     const res = await fetch("/api/reasoning/rules", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-session-id": getClientSessionId(),
+      },
       body: JSON.stringify({ rule }),
     });
     if (res.ok) {
@@ -188,6 +213,7 @@ export async function deleteReasoningRule(index: number): Promise<ReasoningProfi
   try {
     const res = await fetch(`/api/reasoning/rules/${index}`, {
       method: "DELETE",
+      headers: { "x-session-id": getClientSessionId() },
     });
     if (res.ok) {
       const data = await res.json();

@@ -7,9 +7,8 @@ export const DEFAULT_LEARNED_RULES: string[] = [
   "For complex algorithmic or mathematical queries, lay out explicit deductive derivations.",
 ];
 
-export class ReasoningMemoryManager {
-  private feedbackLog: ReasoningFeedbackInput[] = [];
-  private profile: ReasoningProfileData = {
+export function createDefaultProfile(): ReasoningProfileData {
+  return {
     totalSignals: 4,
     positiveCount: 4,
     negativeCount: 0,
@@ -26,162 +25,181 @@ export class ReasoningMemoryManager {
     ],
     lastUpdated: Date.now(),
   };
+}
 
-  /**
-   * Get current reasoning profile
-   */
-  getProfile(): ReasoningProfileData {
-    return { ...this.profile };
+export class ReasoningMemoryManager {
+  // Session/Client isolated store to prevent cross-visitor prompt contamination
+  private sessionProfiles: Map<string, ReasoningProfileData> = new Map();
+
+  private getSessionProfile(sessionId: string = "default"): ReasoningProfileData {
+    if (!this.sessionProfiles.has(sessionId)) {
+      this.sessionProfiles.set(sessionId, createDefaultProfile());
+    }
+    return this.sessionProfiles.get(sessionId)!;
   }
 
   /**
-   * Record a new user feedback signal and auto-distill insights
+   * Get current reasoning profile for a session
    */
-  recordFeedback(input: ReasoningFeedbackInput): ReasoningProfileData {
+  getProfile(sessionId: string = "default"): ReasoningProfileData {
+    return { ...this.getSessionProfile(sessionId) };
+  }
+
+  /**
+   * Record a new user feedback signal scoped to a session
+   */
+  recordFeedback(
+    input: ReasoningFeedbackInput,
+    sessionId: string = "default"
+  ): ReasoningProfileData {
+    const profile = this.getSessionProfile(sessionId);
     const entry: ReasoningFeedbackInput = {
       ...input,
       timestamp: input.timestamp || Date.now(),
     };
-    this.feedbackLog.push(entry);
 
     // Update counts
     if (entry.rating === "positive") {
-      this.profile.positiveCount += 1;
+      profile.positiveCount += 1;
     } else {
-      this.profile.negativeCount += 1;
+      profile.negativeCount += 1;
     }
-    this.profile.totalSignals += 1;
+    profile.totalSignals += 1;
 
-    // Calculate alignment score (weighted positive ratio)
+    // Calculate alignment score
     const ratio =
-      this.profile.totalSignals > 0
-        ? (this.profile.positiveCount / this.profile.totalSignals) * 100
+      profile.totalSignals > 0
+        ? (profile.positiveCount / profile.totalSignals) * 100
         : 100;
-    this.profile.alignmentScore = Math.min(100, Math.max(0, Math.round(ratio)));
+    profile.alignmentScore = Math.min(100, Math.max(0, Math.round(ratio)));
 
     // Update top feedback tags
     for (const tag of entry.tags || []) {
-      const existing = this.profile.topFeedbackTags.find((t) => t.tag === tag);
+      const existing = profile.topFeedbackTags.find((t) => t.tag === tag);
       if (existing) {
         existing.count += 1;
       } else {
-        this.profile.topFeedbackTags.push({ tag, count: 1 });
+        profile.topFeedbackTags.push({ tag, count: 1 });
       }
     }
-    this.profile.topFeedbackTags.sort((a, b) => b.count - a.count);
+    profile.topFeedbackTags.sort((a, b) => b.count - a.count);
 
     // Continuous learning auto-distillation if active
-    if (this.profile.continuousLearningActive) {
-      this.autoDistillRuleFromFeedback(entry);
+    if (profile.continuousLearningActive) {
+      this.autoDistillRuleFromFeedback(profile, entry);
     }
 
-    this.profile.lastUpdated = Date.now();
-    return this.getProfile();
+    profile.lastUpdated = Date.now();
+    return { ...profile };
   }
 
   /**
-   * Update profile parameters directly
+   * Update profile parameters for a session
    */
-  updateProfile(updates: Partial<ReasoningProfileData>): ReasoningProfileData {
-    this.profile = {
-      ...this.profile,
-      ...updates,
-      lastUpdated: Date.now(),
-    };
-    return this.getProfile();
+  updateProfile(
+    updates: Partial<ReasoningProfileData>,
+    sessionId: string = "default"
+  ): ReasoningProfileData {
+    const profile = this.getSessionProfile(sessionId);
+    Object.assign(profile, updates, { lastUpdated: Date.now() });
+    return { ...profile };
   }
 
   /**
-   * Add a custom learned rule
+   * Add a custom learned rule to a session profile
    */
-  addRule(rule: string): ReasoningProfileData {
+  addRule(rule: string, sessionId: string = "default"): ReasoningProfileData {
+    const profile = this.getSessionProfile(sessionId);
     const trimmed = rule.trim();
-    if (trimmed && !this.profile.learnedRules.includes(trimmed)) {
-      this.profile.learnedRules.push(trimmed);
-      this.profile.lastUpdated = Date.now();
+    if (trimmed && !profile.learnedRules.includes(trimmed)) {
+      profile.learnedRules.push(trimmed);
+      profile.lastUpdated = Date.now();
     }
-    return this.getProfile();
+    return { ...profile };
   }
 
   /**
    * Remove a learned rule
    */
-  removeRule(index: number): ReasoningProfileData {
-    if (index >= 0 && index < this.profile.learnedRules.length) {
-      this.profile.learnedRules.splice(index, 1);
-      this.profile.lastUpdated = Date.now();
+  removeRule(index: number, sessionId: string = "default"): ReasoningProfileData {
+    const profile = this.getSessionProfile(sessionId);
+    if (index >= 0 && index < profile.learnedRules.length) {
+      profile.learnedRules.splice(index, 1);
+      profile.lastUpdated = Date.now();
     }
-    return this.getProfile();
+    return { ...profile };
   }
 
   /**
-   * Reset learned profile to defaults
+   * Reset learned profile to defaults for a session
    */
-  resetProfile(): ReasoningProfileData {
-    this.feedbackLog = [];
-    this.profile = {
-      totalSignals: 0,
-      positiveCount: 0,
-      negativeCount: 0,
-      alignmentScore: 100,
-      reasoningPace: "balanced",
-      codeStrictness: "standard",
-      stepByStepDeduction: true,
-      continuousLearningActive: true,
-      learnedRules: [...DEFAULT_LEARNED_RULES],
-      topFeedbackTags: [],
-      lastUpdated: Date.now(),
-    };
-    return this.getProfile();
+  resetProfile(sessionId: string = "default"): ReasoningProfileData {
+    const fresh = createDefaultProfile();
+    this.sessionProfiles.set(sessionId, fresh);
+    return { ...fresh };
   }
 
   /**
    * Distill new rule from feedback tags and notes
    */
-  private autoDistillRuleFromFeedback(entry: ReasoningFeedbackInput): void {
+  private autoDistillRuleFromFeedback(
+    profile: ReasoningProfileData,
+    entry: ReasoningFeedbackInput
+  ): void {
     if (entry.rating === "negative") {
       if (entry.tags.includes("Too verbose") || entry.tags.includes("Unnecessary fluff")) {
-        this.addRule("Eliminate conversational filler; deliver compact, high-density explanations.");
-        this.profile.reasoningPace = "concise";
+        if (!profile.learnedRules.includes("Eliminate conversational filler; deliver compact, high-density explanations.")) {
+          profile.learnedRules.push("Eliminate conversational filler; deliver compact, high-density explanations.");
+        }
+        profile.reasoningPace = "concise";
       }
       if (entry.tags.includes("Lacked depth") || entry.tags.includes("Too shallow")) {
-        this.addRule("Provide exhaustive analysis, comprehensive proofs, and deep technical context.");
-        this.profile.reasoningPace = "deep";
+        if (!profile.learnedRules.includes("Provide exhaustive analysis, comprehensive proofs, and deep technical context.")) {
+          profile.learnedRules.push("Provide exhaustive analysis, comprehensive proofs, and deep technical context.");
+        }
+        profile.reasoningPace = "deep";
       }
       if (entry.tags.includes("Incomplete code") || entry.tags.includes("Missing edge cases")) {
-        this.addRule("Always supply full, end-to-end code files with thorough edge-case handling.");
-        this.profile.codeStrictness = "exhaustive";
+        if (!profile.learnedRules.includes("Always supply full, end-to-end code files with thorough edge-case handling.")) {
+          profile.learnedRules.push("Always supply full, end-to-end code files with thorough edge-case handling.");
+        }
+        profile.codeStrictness = "exhaustive";
       }
       if (entry.tags.includes("Flawed logic") || entry.tags.includes("Incorrect math")) {
-        this.addRule("Double-check all mathematical computations and state explicit verification steps.");
-        this.profile.stepByStepDeduction = true;
+        if (!profile.learnedRules.includes("Double-check all mathematical computations and state explicit verification steps.")) {
+          profile.learnedRules.push("Double-check all mathematical computations and state explicit verification steps.");
+        }
+        profile.stepByStepDeduction = true;
       }
     } else if (entry.rating === "positive") {
       if (entry.tags.includes("Great step-by-step logic")) {
-        this.profile.stepByStepDeduction = true;
+        profile.stepByStepDeduction = true;
       }
       if (entry.tags.includes("Clean code structure")) {
-        this.addRule("Maintain modular architecture with explicit naming conventions and type safety.");
+        const rule = "Maintain modular architecture with explicit naming conventions and type safety.";
+        if (!profile.learnedRules.includes(rule)) {
+          profile.learnedRules.push(rule);
+        }
       }
     }
 
     if (entry.note && entry.note.trim().length > 10) {
       const customRule = `User feedback constraint: ${entry.note.trim()}`;
-      if (!this.profile.learnedRules.includes(customRule)) {
-        // Keep max 8 active rules
-        if (this.profile.learnedRules.length >= 8) {
-          this.profile.learnedRules.shift();
+      if (!profile.learnedRules.includes(customRule)) {
+        if (profile.learnedRules.length >= 8) {
+          profile.learnedRules.shift();
         }
-        this.profile.learnedRules.push(customRule);
+        profile.learnedRules.push(customRule);
       }
     }
   }
 
   /**
    * Generate dynamic reasoning guidelines for the system prompt
+   * Uses client's passed profile if provided, guaranteeing zero cross-session bleed.
    */
   buildAdaptiveReasoningPrompt(clientProfile?: Partial<ReasoningProfileData>): string {
-    const eff = { ...this.profile, ...clientProfile };
+    const eff = clientProfile || createDefaultProfile();
 
     if (!eff.continuousLearningActive && (!eff.learnedRules || eff.learnedRules.length === 0)) {
       return "";
@@ -201,8 +219,8 @@ export class ReasoningMemoryManager {
 
     const lines: string[] = [
       "### SLOTHASF ADAPTIVE REASONING & USER COGNITIVE PROFILE (LEARNED FROM FEEDBACK):",
-      `- **Reasoning Depth Mode**: ${paceDirectives[eff.reasoningPace] || paceDirectives.balanced}`,
-      `- **Code Generation Strictness**: ${codeDirectives[eff.codeStrictness] || codeDirectives.standard}`,
+      `- **Reasoning Depth Mode**: ${paceDirectives[eff.reasoningPace || "balanced"] || paceDirectives.balanced}`,
+      `- **Code Generation Strictness**: ${codeDirectives[eff.codeStrictness || "standard"] || codeDirectives.standard}`,
       `- **Step-by-Step Logic**: ${
         eff.stepByStepDeduction
           ? "Always show visible deduction steps, intermediate reasoning stages, and logical progression."

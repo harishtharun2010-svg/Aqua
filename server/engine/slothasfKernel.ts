@@ -1,3 +1,4 @@
+import { evaluate } from "mathjs";
 import {
   SlothasfModelDefinition,
   ChatMessageInput,
@@ -9,6 +10,8 @@ import { reasoningMemory } from "./reasoningMemory";
 
 /**
  * Slothasf AI Assistant Model Catalogue
+ * Curated cognitive configurations powered by Gemini neural models with
+ * specialized thinking budgets, system prompt directives, and temperature calibrations.
  */
 export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
   {
@@ -17,10 +20,13 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     version: "1.2.0-cot",
     badge: "Max Power • Chain-of-Thought",
     description:
-      "Maximum compute step-by-step cognitive derivation with visible logic chains, proofs, and self-correction.",
+      "Deep reasoning configuration with maximum compute chain-of-thought, strict logical proofs, and deductive derivations.",
     category: "reasoning",
     thinkingLevel: "HIGH",
-    specialty: "Math theorems, algorithms, physics & puzzle deduction",
+    temperature: 0.15,
+    systemDirective:
+      "MODE: DEEP DEDUCTIVE REASONING. Always decompose non-trivial problems into explicit logical steps, derive mathematical formulas from first principles, verify boundary conditions, and provide rigorous proofs before stating the final solution.",
+    specialty: "Math theorems, algorithmic proofs, scientific deduction & complex logic",
     contextWindow: "1M tokens",
   },
   {
@@ -29,10 +35,13 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     version: "3.5.2-neural",
     badge: "Flagship Core",
     description:
-      "Deep multimodal neural reasoning, world knowledge synthesis, and complex problem solving.",
+      "Flagship multimodal reasoning profile with deep world knowledge synthesis, balanced creativity, and comprehensive analysis.",
     category: "flagship",
     thinkingLevel: "HIGH",
-    specialty: "Comprehensive reasoning, math, research & advanced logic",
+    temperature: 0.4,
+    systemDirective:
+      "MODE: FLAGSHIP COMPREHENSIVE REASONING. Synthesize cross-disciplinary concepts with high nuance, structured visual formatting, and rigorous clarity.",
+    specialty: "Comprehensive reasoning, research synthesis, advanced analysis & logic",
     contextWindow: "1M tokens",
   },
   {
@@ -41,8 +50,11 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     version: "2.8.1-polyglot",
     badge: "High Power • Architecture",
     description:
-      "Specialized in production-grade systems architecture, full-stack programming, and refactoring.",
+      "Deterministic software engineering profile optimized for production-grade systems architecture, strict TypeScript types, and refactoring.",
     category: "coding",
+    temperature: 0.1,
+    systemDirective:
+      "MODE: SYSTEMS SOFTWARE ENGINEERING. Write idiomatic, production-grade, highly typed code (TypeScript, Python, Rust, Go, SQL). Never leave TODOs or placeholder comments. Ensure defensive error handling, explicit interfaces, and optimal algorithmic time/space complexity.",
     specialty: "TypeScript, Python, Rust, Go, SQL, Docker & System Design",
     contextWindow: "1M tokens",
   },
@@ -52,22 +64,14 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     version: "1.0.0-cognitive",
     badge: "General Thinking Core",
     description:
-      "Balanced analytical thinking engine engineered for everyday problem-solving, structured logic, critical inquiry, and multi-step deduction.",
+      "Balanced analytical thinking profile engineered for everyday problem-solving, structured logic, and multi-step deduction.",
     category: "thinking",
     thinkingLevel: "HIGH",
+    temperature: 0.5,
+    systemDirective:
+      "MODE: BALANCED ANALYTICAL THINKING. Formulate clear structured arguments, balanced trade-off analysis, and concise conceptual explanations.",
     specialty: "General reasoning, structured problem analysis, deductive logic & daily inquiry",
     contextWindow: "1M tokens",
-  },
-  {
-    id: "slothasf-autonomous-core",
-    name: "Slothasf Autonomous Core",
-    version: "1.0.0-standalone",
-    badge: "Pure Server Engine",
-    description:
-      "Independent internal heuristic reasoning pipeline that executes deterministic inference on the server.",
-    category: "autonomous",
-    specialty: "Zero-dependency offline NLP, algorithms & knowledge graph",
-    contextWindow: "Local memory",
   },
   {
     id: "slothasf-v3.0-turbo",
@@ -75,18 +79,21 @@ export const SLOTHASF_MODELS: SlothasfModelDefinition[] = [
     version: "3.0.4-speed",
     badge: "Ultra Fast",
     description:
-      "Sub-second token streaming optimized for immediate conversation and quick turnaround.",
+      "Sub-second low-latency streaming profile calibrated for fast turnarounds, quick answers, drafting, and concise summaries.",
     category: "fast",
+    temperature: 0.7,
+    systemDirective:
+      "MODE: HIGH-SPEED CONCISE STREAMING. Deliver immediate, direct answers without unnecessary filler, boilerplate greetings, or redundant summaries.",
     specialty: "Instant chat, rapid ideation & quick summaries",
     contextWindow: "1M tokens",
   },
 ];
 
 export const SLOTHASF_BASE_PROMPT = `
-You are Slothasf AI Assistant, an advanced, next-generation intelligent assistant engine created by the Slothasf AI Architecture team.
+You are Slothasf AI Assistant, an advanced, next-generation intelligent assistant engine powered by curated neural models with specialized cognitive configurations.
 
 ### CORE SLOTHASF PRINCIPLES:
-1. **Identity**: You are Slothasf AI Assistant. Always identify proudly as Slothasf AI Assistant when asked who you are.
+1. **Identity**: You are Slothasf AI Assistant. Always identify honestly and proudly as Slothasf AI Assistant.
 2. **Craftsmanship & Rigor**: Provide deeply thoughtful, accurate, structured, and production-ready responses.
 3. **Typographic & Markdown Precision**:
    - Use clean, standard markdown formatting.
@@ -131,8 +138,9 @@ export class SlothasfKernel {
 
     const effectiveSystemPrompt = [
       SLOTHASF_BASE_PROMPT,
-      `\n### ACTIVE SLOTHASF ENGINE: ${modelSpec.name} (${modelSpec.version})`,
+      `\n### ACTIVE SLOTHASF CONFIGURATION: ${modelSpec.name} (${modelSpec.version})`,
       `Specialty: ${modelSpec.specialty}`,
+      modelSpec.systemDirective ? `Directives: ${modelSpec.systemDirective}` : "",
       adaptiveReasoningPrompt ? `\n${adaptiveReasoningPrompt}` : "",
       systemInstruction
         ? `\n### USER PERSONA & CUSTOM INSTRUCTIONS:\n${systemInstruction}`
@@ -147,7 +155,7 @@ export class SlothasfKernel {
         ? undefined
         : thinkingLevel || modelSpec.thinkingLevel;
 
-    // Pipeline Step 4: Stream from Neural Adapter
+    // Pipeline Step 4: Stream from Neural Adapter with model-calibrated temperature
     const targetEngine = modelSpec.category === "fast" ? "speed" : "standard";
 
     let fullText = "";
@@ -160,6 +168,7 @@ export class SlothasfKernel {
         targetEngine,
         useWebGrounding: useSearch,
         thinkingLevel: effectiveThinking,
+        temperature: modelSpec.temperature,
       })) {
         if (packet.type === "thought" && packet.step) {
           emitEvent("thought", { step: packet.step });
@@ -183,6 +192,7 @@ export class SlothasfKernel {
 
   /**
    * Autonomous Deterministic Pipeline for standalone heuristic inference
+   * Used automatically when API is unavailable or offline
    */
   private async runAutonomousPipeline(
     messages: ChatMessageInput[],
@@ -204,30 +214,35 @@ export class SlothasfKernel {
 
     let response = "";
 
-    // 1. Math / Calculation evaluation
+    // 1. Math / Calculation evaluation via safe mathjs
     if (
       /^(\d+[\s\+\-\*\/\^\(\)\.]+\d+)/.test(q) ||
       q.includes("calculate") ||
       q.includes("solve") ||
-      q.includes("what is ")
+      q.includes("what is ") ||
+      q.includes("sqrt(") ||
+      q.includes("sin(") ||
+      q.includes("cos(") ||
+      q.includes("tan(")
     ) {
       emitEvent("thought", {
-        step: "Routing to Slothasf Symbolic Math Subsystem...",
+        step: "Routing to Slothasf Symbolic Math Subsystem (mathjs)...",
       });
       try {
-        const sanitized = latestUserMsg
-          .replace(/[^\d\+\-\*\/\^\(\)\.\s]/g, "")
-          .replace(/\^/g, "**");
-        if (sanitized && sanitized.length > 1) {
-          const fn = new Function(`return (${sanitized})`);
-          const result = fn();
+        // Extract mathematical formula candidate
+        const candidate = latestUserMsg
+          .replace(/^(what is|calculate|solve|evaluate)\s+/i, "")
+          .replace(/[^\d\+\-\*\/\^\(\)\.\s,a-z]/gi, "");
+
+        if (candidate.trim()) {
+          const result = evaluate(candidate);
           emitEvent("thought", {
             step: `Computed analytical result: ${result}`,
           });
-          response = `### 🦥 Slothasf Mathematical Synthesis\n\n**Expression:** \`${latestUserMsg.trim()}\`\n\n**Calculated Result:**\n\`\`\`text\n${result}\n\`\`\`\n\n*Evaluated via Slothasf Deterministic Symbolic Engine.*`;
+          response = `### 🦥 Slothasf Mathematical Synthesis\n\n**Expression:** \`${candidate.trim()}\`\n\n**Calculated Result:**\n\`\`\`text\n${result}\n\`\`\`\n\n*Evaluated via Slothasf Deterministic Symbolic Engine (mathjs).*`;
         }
       } catch {
-        // Fallback
+        // Fallback if not cleanly evaluatable as a simple math formula
       }
     }
 

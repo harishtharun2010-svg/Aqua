@@ -19,6 +19,8 @@ import {
   ThumbsUp,
   ThumbsDown,
   BrainCircuit,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { SlothClawIcon } from "./SlothClawIcon";
 import { SlothasfSleepingIcon } from "./SlothasfLogo";
@@ -31,6 +33,7 @@ interface ChatMessageProps {
   isLatest: boolean;
   onRegenerate?: () => void;
   onEditUserMessage?: (messageId: string, newContent: string) => void;
+  onSwitchVersion?: (messageId: string, versionIndex: number) => void;
   onFeedbackSubmit?: (feedback: ReasoningFeedback) => void;
   userPromptContext?: string;
 }
@@ -56,6 +59,7 @@ export function ChatMessage({
   isLatest,
   onRegenerate,
   onEditUserMessage,
+  onSwitchVersion,
   onFeedbackSubmit,
   userPromptContext,
 }: ChatMessageProps) {
@@ -69,6 +73,8 @@ export function ChatMessage({
   const [showFeedbackPopover, setShowFeedbackPopover] = useState(false);
 
   const isUser = message.role === "user";
+  const versionsCount = message.versions?.length || 0;
+  const currentVersionIdx = message.currentVersionIndex ?? (versionsCount > 0 ? versionsCount - 1 : 0);
 
   // Clean up speech synthesis when component unmounts
   useEffect(() => {
@@ -522,19 +528,49 @@ export function ChatMessage({
               </>
             )}
 
-            {isUser && !isEditing && onEditUserMessage && (
-              <button
-                id={`edit-message-${message.id}`}
-                onClick={() => {
-                  setEditContent(message.content);
-                  setIsEditing(true);
-                }}
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors flex items-center gap-1 text-xs"
-                title="Edit message"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
+            {isUser && !isEditing && (
+              <div className="flex items-center gap-1.5">
+                {versionsCount > 1 && onSwitchVersion && (
+                  <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-neutral-800/80 border border-neutral-700/50 text-[11px] text-neutral-300">
+                    <button
+                      id={`prev-version-${message.id}`}
+                      disabled={currentVersionIdx <= 0}
+                      onClick={() => onSwitchVersion(message.id, currentVersionIdx - 1)}
+                      className="p-0.5 rounded hover:bg-neutral-700 disabled:opacity-30 disabled:hover:bg-transparent text-neutral-400 hover:text-white"
+                      title="Previous version"
+                    >
+                      <ChevronLeft className="w-3 h-3" />
+                    </button>
+                    <span className="font-mono text-[10px] select-none px-0.5">
+                      {currentVersionIdx + 1}/{versionsCount}
+                    </span>
+                    <button
+                      id={`next-version-${message.id}`}
+                      disabled={currentVersionIdx >= versionsCount - 1}
+                      onClick={() => onSwitchVersion(message.id, currentVersionIdx + 1)}
+                      className="p-0.5 rounded hover:bg-neutral-700 disabled:opacity-30 disabled:hover:bg-transparent text-neutral-400 hover:text-white"
+                      title="Next version"
+                    >
+                      <ChevronRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+
+                {onEditUserMessage && (
+                  <button
+                    id={`edit-message-${message.id}`}
+                    onClick={() => {
+                      setEditContent(message.content);
+                      setIsEditing(true);
+                    }}
+                    className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors flex items-center gap-1 text-xs"
+                    title="Edit message"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

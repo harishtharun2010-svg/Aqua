@@ -7,6 +7,9 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  // Trust reverse proxy (Cloud Run / Nginx)
+  app.set("trust proxy", 1);
+
   // Request body parsing
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));

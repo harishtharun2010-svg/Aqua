@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { SlothasfLogo, SlothasfSleepingIcon } from "./SlothasfLogo";
 import { ChatSession } from "../types";
-import { groupSessionsByDate, exportChatAsMarkdown } from "../utils/storage";
+import { groupSessionsByDate, exportChatAsMarkdown, exportAllSessionsAsJson } from "../utils/storage";
 
 interface SidebarProps {
   sessions: ChatSession[];
@@ -311,12 +311,24 @@ export function Sidebar({
               className="flex items-center gap-1.5 p-1.5 rounded-lg hover:text-slate-200 hover:bg-[#0c1629] transition-colors"
             >
               {theme === "dark" ? (
-                <Moon className="w-4 h-4 text-sky-400" />
+                 <Moon className="w-4 h-4 text-sky-400" />
               ) : (
                 <Sun className="w-4 h-4 text-amber-400" />
               )}
               <span className="capitalize">{theme}</span>
             </button>
+
+            {sessions.length > 0 && (
+              <button
+                id="sidebar-export-all-btn"
+                onClick={() => exportAllSessionsAsJson(sessions)}
+                title="Export all conversations (JSON)"
+                className="flex items-center gap-1.5 p-1.5 rounded-lg hover:text-slate-200 hover:bg-[#0c1629] transition-colors"
+              >
+                <Download className="w-4 h-4 text-slate-400" />
+                <span>Export</span>
+              </button>
+            )}
 
             <button
               id="sidebar-settings-btn"

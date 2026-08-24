@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
   Bot,
@@ -13,6 +13,11 @@ import {
   Sparkles,
   RotateCcw,
   Zap,
+  Download,
+  Upload,
+  FileText,
+  CheckCircle,
+  AlertCircle,
 } from "lucide-react";
 import { AppSettings, ChatSession, ReasoningProfile } from "../types";
 import { PRESET_PERSONAS } from "../data/personas";
@@ -23,6 +28,7 @@ import {
   addReasoningRule,
   deleteReasoningRule,
 } from "../utils/reasoning";
+import { exportAllSessionsAsJson, importSessionsFromJson } from "../utils/storage";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -31,6 +37,7 @@ interface SettingsModalProps {
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
   sessions: ChatSession[];
   onClearAllData: () => void;
+  onImportSessions?: (imported: ChatSession[]) => void;
   currentSystemInstruction: string;
   onUpdateSystemInstruction: (inst: string) => void;
   activePersonaId: string;
@@ -44,6 +51,7 @@ export function SettingsModal({
   onUpdateSettings,
   sessions,
   onClearAllData,
+  onImportSessions,
   currentSystemInstruction,
   onUpdateSystemInstruction,
   activePersonaId,
@@ -59,6 +67,9 @@ export function SettingsModal({
   );
   const [newRuleInput, setNewRuleInput] = useState("");
   const [ruleSavedNotice, setRuleSavedNotice] = useState(false);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -642,6 +653,85 @@ export function SettingsModal({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Export & Import Backup */}
+              <div className="p-4 rounded-2xl bg-[#0c1830] border border-sky-950/80 space-y-3">
+                <div>
+                  <div className="font-semibold text-slate-200 flex items-center gap-1.5">
+                    <Database className="w-4 h-4 text-cyan-400" />
+                    Backup & Data Portability
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                    Export all your chat sessions into a single JSON backup file, or restore previously exported conversations.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    id="export-all-conversations-btn"
+                    type="button"
+                    onClick={() => exportAllSessionsAsJson(sessions)}
+                    disabled={sessions.length === 0}
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-950/70 hover:bg-sky-900 border border-sky-500/40 text-sky-200 text-xs font-semibold disabled:opacity-40 transition-colors shadow-sm"
+                  >
+                    <Download className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Export All Conversations (JSON)</span>
+                  </button>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = (event) => {
+                        const content = event.target?.result as string;
+                        const res = importSessionsFromJson(content);
+                        if (res.success && res.importedSessions.length > 0) {
+                          if (onImportSessions) {
+                            onImportSessions(res.importedSessions);
+                          }
+                          setImportStatus(`Successfully restored ${res.importedSessions.length} conversations.`);
+                          setImportError(null);
+                          setTimeout(() => setImportStatus(null), 4000);
+                        } else {
+                          setImportError(res.error || "Failed to parse conversations backup.");
+                          setImportStatus(null);
+                        }
+                      };
+                      reader.readAsText(file);
+                      e.target.value = "";
+                    }}
+                  />
+
+                  <button
+                    id="import-conversations-btn"
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#091224] hover:bg-[#11203d] border border-sky-800/60 text-slate-200 text-xs font-semibold transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Import Backup File</span>
+                  </button>
+                </div>
+
+                {importStatus && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 text-xs">
+                    <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                    <span>{importStatus}</span>
+                  </div>
+                )}
+
+                {importError && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-800/60 text-rose-300 text-xs">
+                    <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    <span>{importError}</span>
+                  </div>
+                )}
               </div>
 
               <div className="p-4 rounded-2xl bg-rose-950/20 border border-rose-900/40 space-y-3">
