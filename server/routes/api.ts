@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import {
   SLOTHASF_MODELS,
   slothasfKernel,
@@ -9,50 +9,57 @@ import { ChatStreamRequest, ReasoningFeedbackInput } from "../types";
 
 export const apiRouter = Router();
 
-// Helper to extract session ID for user-isolated memory and rate-limiting
+// Helper to extract session ID for user-isolated reasoning preferences
 function getSessionId(req: any): string {
+  // Check session established by sessionMiddleware
+  if (req.sessionId && typeof req.sessionId === "string" && req.sessionId.trim()) {
+    return req.sessionId.trim();
+  }
   const header = req.headers["x-session-id"] || req.headers["x-client-id"];
   if (typeof header === "string" && header.trim()) {
     return header.trim();
   }
-  // Fallback to IP address if no header is present
+  // Fallback to IP address if no header or session is present
   return req.ip || req.socket?.remoteAddress || "anon-client";
 }
 
-// Rate limiter for streaming chat requests (60 req / 15 min per session/IP)
+// Rate limiter for streaming chat requests (60 req / 15 min per trusted session / IP)
 const chatLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: true },
-  keyGenerator: (req) => getSessionId(req),
+  keyGenerator: (req) =>
+    req.trustedSessionId ?? ipKeyGenerator(req.ip ?? req.socket?.remoteAddress ?? "127.0.0.1"),
   message: {
     error: "Chat request limit reached (60 requests per 15m). Please wait a moment before sending more messages.",
   },
 });
 
-// Rate limiter for image generation requests (20 req / 15 min per session/IP)
+// Rate limiter for image generation requests (20 req / 15 min per trusted session / IP)
 const imageLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: true },
-  keyGenerator: (req) => getSessionId(req),
+  keyGenerator: (req) =>
+    req.trustedSessionId ?? ipKeyGenerator(req.ip ?? req.socket?.remoteAddress ?? "127.0.0.1"),
   message: {
     error: "Image generation quota reached (20 images per 15m). Please wait a moment before synthesizing more visuals.",
   },
 });
 
-// General API rate limiter (200 req / 15 min per session/IP)
+// General API rate limiter (200 req / 15 min per trusted session / IP)
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: true },
-  keyGenerator: (req) => getSessionId(req),
+  keyGenerator: (req) =>
+    req.trustedSessionId ?? ipKeyGenerator(req.ip ?? req.socket?.remoteAddress ?? "127.0.0.1"),
 });
 
 apiRouter.use(generalLimiter);

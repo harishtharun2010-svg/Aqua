@@ -1,7 +1,14 @@
 import express from "express";
 import path from "path";
+import crypto from "crypto";
+import cookieParser from "cookie-parser";
 import { createServer as createViteServer } from "vite";
 import { apiRouter } from "./server/routes/api";
+import { sessionMiddleware } from "./server/middleware/session";
+
+// Ephemeral per-boot random secret for signed cookies.
+// Note: Set SESSION_SECRET environment variable if scaling past a single Cloud Run replica.
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 
 async function startServer() {
   const app = express();
@@ -13,6 +20,12 @@ async function startServer() {
   // Request body parsing
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+  // Cookie parsing for secure session tokens
+  app.use(cookieParser(SESSION_SECRET));
+
+  // Issue & verify signed session cookies for rate-limiting and user memory isolation
+  app.use(sessionMiddleware);
 
   // Mount Slothasf Backend API Router FIRST
   app.use("/api", apiRouter);
